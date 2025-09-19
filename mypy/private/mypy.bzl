@@ -214,11 +214,25 @@ def _mypy_impl(target, ctx):
         extra_env["TERM"] = "xterm-256color"
 
     py_type_files = [x for x in ctx.rule.files.data if x.basename == "py.typed" or x.extension == "pyi"]
+    # print(ctx.rule.attr.name)
+    # print(ctx.rule.kind)
+    # print([x for x in ctx.rule.files.data if x.short_path == "forest"])
+    # extra_mypy_cli_files = ctx.attr._mypy_cli[DefaultInfo].data_runfiles.files.to_list()
+    # print([(f.path, f.short_path) for f in extra_mypy_cli_files if f.is_symlink])
+    # print([(f.path, f.short_path) for f in extra_mypy_cli_files if f.is_symlink])
+    extra_mypy_cli_files = [x for x in ctx.attr._mypy_cli[DefaultInfo].data_runfiles.files.to_list() if x.short_path == "forest" or x.short_path == "py.typed"]
+    print(extra_mypy_cli_files)
+    # print(ctx.attr._symlink[DefaultInfo].files.to_list()[0])
+    forest_symlink = ctx.actions.declare_symlink("forest")
+    ctx.actions.symlink(
+        output = forest_symlink,
+        target_path = ".",
+    )
     ctx.actions.run(
         mnemonic = "mypy",
         progress_message = "mypy %{label}",
         inputs = depset(
-            direct = ctx.rule.files.srcs + py_type_files + pyi_files + upstream_caches + config_files,
+            direct = ctx.rule.files.srcs + py_type_files + pyi_files + upstream_caches + config_files + [forest_symlink],
             transitive = depsets,
         ),
         outputs = outputs,
@@ -232,6 +246,7 @@ def _mypy_impl(target, ctx):
 def mypy(
         mypy_cli = None,
         mypy_ini = None,
+        symlink = None,
         types = None,
         cache = True,
         color = True,
@@ -270,7 +285,7 @@ def mypy(
 
     return aspect(
         implementation = _mypy_impl,
-        attr_aspects = ["deps"],
+        attr_aspects = ["deps", "data"],
         attrs = {
             "_mypy_cli": attr.label(
                 default = mypy_cli or "@rules_mypy//mypy/private:mypy",
@@ -281,6 +296,11 @@ def mypy(
                 # we provide a default here because Bazel won't allow Label attrs
                 # that are public, or private attrs that have default values of None
                 default = mypy_ini or "@rules_mypy//mypy/private:default_mypy.ini",
+                allow_single_file = True,
+                mandatory = False,
+            ),
+            "_symlink": attr.label(
+                default = symlink or "@@//:forest_symlink",
                 allow_single_file = True,
                 mandatory = False,
             ),
