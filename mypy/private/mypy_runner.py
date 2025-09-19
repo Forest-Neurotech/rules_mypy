@@ -1,7 +1,7 @@
 import argparse
 import contextlib
-import pathlib
 import os
+import pathlib
 import shutil
 import sys
 import tempfile
@@ -120,6 +120,10 @@ def main() -> None:
     upstream_cache: list[str] = args.upstream_cache or []
     mypy_ini: Optional[str] = args.mypy_ini
     srcs: list[str] = args.src
+
+    forest_symlink = pathlib.Path("forest")
+    if not forest_symlink.is_symlink():
+        forest_symlink.symlink_to(".")
 
     run(output, cache_dir, upstream_cache, mypy_ini, srcs)
 
